@@ -1,0 +1,7 @@
+{
+  "ingestUrl": "https://ingest.donghune.kr/api/v1/frames",
+  "token": "사이트에서 발급받은 이 PC 전용 토큰",
+  "clientId": "내-PC-이름",
+  "clientLabel": "내 PC",
+  "viewerUrl": "https://character.latale.wiki/"
+}

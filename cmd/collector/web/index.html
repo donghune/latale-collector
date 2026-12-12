@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>라테일 수집기</title>
+<style>
+:root{--bg:#f4f1ea;--panel:#fffdf8;--ink:#1d1b16;--sub:#6b655a;--line:#e3dccd;--accent:#b4531f;--good:#2f7a4f;--good-soft:#dcefe3;--bad:#c0392b}
+@media (prefers-color-scheme:dark){:root{--bg:#15130f;--panel:#1e1b16;--ink:#efe9de;--sub:#a59d8f;--line:#34302a;--accent:#f08a4b;--good:#6fcf97;--good-soft:#1d3326;--bad:#ff6b5e}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 "Pretendard","Malgun Gothic",system-ui,sans-serif}
+.wrap{max-width:760px;margin:0 auto;padding:28px 20px 60px}
+h1{margin:0 0 4px;font-size:22px;letter-spacing:-.02em}h1 span{color:var(--accent)}
+.sub{color:var(--sub);font-size:13px;margin-bottom:20px}
+.state{display:flex;align-items:center;gap:10px;font-size:18px;font-weight:800;margin:18px 0}
+.dot{width:12px;height:12px;border-radius:50%;background:#9a9a9a}.dot.on{background:var(--good);box-shadow:0 0 0 4px var(--good-soft)}.dot.err{background:var(--bad)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px}
+.card h3{margin:0 0 8px;font-size:13px;color:var(--sub)}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}td{padding:5px 0;border-bottom:1px solid var(--line)}td.n{text-align:right}
+.err{color:var(--bad);font-weight:700}
+.log{font-family:ui-monospace,Consolas,monospace;font-size:12px;white-space:pre-wrap;max-height:300px;overflow:auto}
+a.btn{display:inline-block;background:var(--ink);color:var(--bg);text-decoration:none;padding:8px 14px;border-radius:10px;font-weight:700}
+</style>
+</head>
+<body><div class="wrap">
+<h1>라테일 <span>수집기</span></h1>
+<div class="sub">라테일 게임 통신을 모아 캐릭터 정보 서버로 보냅니다. 이 화면은 내 PC 안에서만 열립니다.</div>
+<div id="view">불러오는 중…</div>
+</div>
+<script>
+"use strict";
+const fmt=n=>n==null?"-":Number(n).toLocaleString("ko-KR");
+const when=t=>{const d=new Date(t);return isNaN(d)||d.getFullYear()<2000?"-":d.toLocaleTimeString("ko-KR")};
+function el(tag,attrs,...kids){const e=document.createElement(tag);for(const[k,v]of Object.entries(attrs||{}))if(v!=null)k==="class"?e.className=v:e.setAttribute(k,v);for(const c of kids.flat())if(c!=null)e.append(c instanceof Node?c:String(c));return e}
+const rows=list=>el("table",{},list.map(([a,b])=>el("tr",{},el("td",{},a),el("td",{class:"n"},b))));
+async function tick(){
+  let s;try{s=await(await fetch("/api/status")).json()}catch{document.getElementById("view").replaceChildren(el("div",{class:"state"},el("i",{class:"dot err"}),"수집기가 꺼졌습니다"));return}
+  const r=s.remote||{},recent=s.last&&Date.now()-new Date(s.last)<120000;
+  let dot="dot",msg="게임 접속을 기다리는 중";
+  if(s.captureError){dot="dot err";msg="캡처를 시작하지 못했습니다"}
+  else if(r.error){dot="dot err";msg="서버로 보내지 못하는 중"}
+  else if(recent){dot="dot on";msg="수집해서 보내는 중"}
+  else if(s.frames){msg="대기 중 (게임 패킷 없음)"}
+  document.getElementById("view").replaceChildren(
+    el("div",{class:"state"},el("i",{class:dot}),msg),
+    s.captureError?el("div",{class:"card"},el("div",{class:"err"},s.captureError),el("div",{},"Npcap(npcap.com)을 설치했는지, 관리자 권한으로 실행했는지 확인하세요.")):null,
+    r.error?el("div",{class:"card"},el("div",{class:"err"},r.error),el("div",{},"인터넷 연결과 설정 파일을 확인하세요. 보내지 못한 데이터는 대기열에 남아 다시 보냅니다.")):null,
+    s.viewerUrl?el("p",{},el("a",{class:"btn",href:s.viewerUrl,target:"_blank"},"캐릭터 정보 사이트 열기")):null,
+    el("div",{class:"card"},el("h3",{},"수집"),rows([["받은 프레임",fmt(s.frames)],["서버→PC / PC→서버",fmt(s.s2c)+" / "+fmt(s.c2s)],["마지막 수신",when(s.last)],["게임 서버 연결",(s.connections||[]).map(c=>c.server).join(", ")||"-"]])),
+    el("div",{class:"card"},el("h3",{},"서버 전송"),rows([["보낼 곳",r.url||"-"],["장치 이름",r.clientId||"-"],["보낸 프레임",fmt(r.sent)],["대기 중",fmt(r.queued)],["버림 (대기열 가득)",fmt(r.dropped)],["재시도",fmt(r.retries)],["마지막 전송",when(r.lastSent)]])),
+    el("div",{class:"card"},el("h3",{},"기록"),el("div",{class:"log"},(s.logs||[]).slice().reverse().join("\n"))));
+}
+tick();setInterval(tick,2000);
+</script>
+</body>
+</html>
